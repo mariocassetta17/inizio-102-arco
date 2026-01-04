@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="it" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scatta Foto</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+        body {
+            box-sizing: border-box;
+        }
+        
+        #videoPreview {
+            transform: scaleX(-1);
+        }
+    </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full">
+  <div id="app" class="w-full h-full overflow-auto">
+   <div class="min-h-full flex items-center justify-center p-6">
+    <div class="w-full max-w-2xl">
+     <h1 id="title" class="text-4xl font-bold text-center mb-8">📸 Scatta una Foto</h1>
+     <div id="cameraSection" class="rounded-2xl shadow-xl p-8 mb-6">
+      <div class="aspect-video rounded-xl overflow-hidden mb-6 flex items-center justify-center">
+       <video id="videoPreview" autoplay playsinline class="w-full h-full object-cover"></video>
+       <div id="placeholderIcon" class="text-6xl">
+        📷
+       </div>
+      </div><button id="captureBtn" class="w-full py-4 px-6 rounded-xl font-semibold text-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg"> Scatta Foto </button>
+     </div>
+     <div id="photoSection" class="rounded-2xl shadow-xl p-8 hidden">
+      <div class="aspect-video rounded-xl overflow-hidden mb-6"><img id="capturedPhoto" alt="Foto scattata" class="w-full h-full object-cover">
+      </div><button id="retakeBtn" class="w-full py-4 px-6 rounded-xl font-semibold text-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg"> Scatta Nuova Foto </button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+        const defaultConfig = {
+            background_color: "#f0f4f8",
+            surface_color: "#ffffff",
+            text_color: "#1e293b",
+            primary_action_color: "#3b82f6",
+            secondary_action_color: "#64748b",
+            font_family: "system-ui",
+            font_size: 16,
+            title_text: "📸 Scatta una Foto",
+            button_text: "Scatta Foto",
+            retake_text: "Scatta Nuova Foto"
+        };
+
+        let stream = null;
+        const video = document.getElementById('videoPreview');
+        const captureBtn = document.getElementById('captureBtn');
+        const retakeBtn = document.getElementById('retakeBtn');
+        const cameraSection = document.getElementById('cameraSection');
+        const photoSection = document.getElementById('photoSection');
+        const capturedPhoto = document.getElementById('capturedPhoto');
+        const placeholderIcon = document.getElementById('placeholderIcon');
+
+        async function startCamera() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'user' },
+                    audio: false 
+                });
+                video.srcObject = stream;
+                placeholderIcon.style.display = 'none';
+                video.style.display = 'block';
+            } catch (err) {
+                console.error('Errore accesso camera:', err);
+                placeholderIcon.innerHTML = '⚠️<br><span style="font-size: 16px;">Impossibile accedere alla fotocamera</span>';
+            }
+        }
+
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+        }
+
+        captureBtn.addEventListener('click', () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            
+            ctx.translate(canvas.width, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(video, 0, 0);
+            
+            const photoData = canvas.toDataURL('image/png');
+            capturedPhoto.src = photoData;
+            
+            stopCamera();
+            cameraSection.classList.add('hidden');
+            photoSection.classList.remove('hidden');
+        });
+
+        retakeBtn.addEventListener('click', () => {
+            photoSection.classList.add('hidden');
+            cameraSection.classList.remove('hidden');
+            video.style.display = 'none';
+            placeholderIcon.style.display = 'block';
+            placeholderIcon.innerHTML = '📷';
+            startCamera();
+        });
+
+        async function onConfigChange(config) {
+            const customFont = config.font_family || defaultConfig.font_family;
+            const baseFontStack = 'system-ui, -apple-system, sans-serif';
+            const baseSize = config.font_size || defaultConfig.font_size;
+            
+            const backgroundColor = config.background_color || defaultConfig.background_color;
+            const surfaceColor = config.surface_color || defaultConfig.surface_color;
+            const textColor = config.text_color || defaultConfig.text_color;
+            const primaryColor = config.primary_action_color || defaultConfig.primary_action_color;
+            const secondaryColor = config.secondary_action_color || defaultConfig.secondary_action_color;
+            
+            document.body.style.background = backgroundColor;
+            document.body.style.color = textColor;
+            document.body.style.fontFamily = `${customFont}, ${baseFontStack}`;
+            
+            const title = document.getElementById('title');
+            title.textContent = config.title_text || defaultConfig.title_text;
+            title.style.fontSize = `${baseSize * 2}px`;
+            title.style.color = textColor;
+            title.style.fontFamily = `${customFont}, ${baseFontStack}`;
+            
+            cameraSection.style.background = surfaceColor;
+            photoSection.style.background = surfaceColor;
+            
+            captureBtn.textContent = config.button_text || defaultConfig.button_text;
+            captureBtn.style.background = primaryColor;
+            captureBtn.style.color = '#ffffff';
+            captureBtn.style.fontSize = `${baseSize * 1.125}px`;
+            captureBtn.style.fontFamily = `${customFont}, ${baseFontStack}`;
+            
+            retakeBtn.textContent = config.retake_text || defaultConfig.retake_text;
+            retakeBtn.style.background = secondaryColor;
+            retakeBtn.style.color = '#ffffff';
+            retakeBtn.style.fontSize = `${baseSize * 1.125}px`;
+            retakeBtn.style.fontFamily = `${customFont}, ${baseFontStack}`;
+        }
+
+        if (window.elementSdk) {
+            window.elementSdk.init({
+                defaultConfig,
+                onConfigChange,
+                mapToCapabilities: (config) => ({
+                    recolorables: [
+                        {
+                            get: () => config.background_color || defaultConfig.background_color,
+                            set: (value) => {
+                                config.background_color = value;
+                                window.elementSdk.setConfig({ background_color: value });
+                            }
+                        },
+                        {
+                            get: () => config.surface_color || defaultConfig.surface_color,
+                            set: (value) => {
+                                config.surface_color = value;
+                                window.elementSdk.setConfig({ surface_color: value });
+                            }
+                        },
+                        {
+                            get: () => config.text_color || defaultConfig.text_color,
+                            set: (value) => {
+                                config.text_color = value;
+                                window.elementSdk.setConfig({ text_color: value });
+                            }
+                        },
+                        {
+                            get: () => config.primary_action_color || defaultConfig.primary_action_color,
+                            set: (value) => {
+                                config.primary_action_color = value;
+                                window.elementSdk.setConfig({ primary_action_color: value });
+                            }
+                        },
+                        {
+                            get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+                            set: (value) => {
+                                config.secondary_action_color = value;
+                                window.elementSdk.setConfig({ secondary_action_color: value });
+                            }
+                        }
+                    ],
+                    borderables: [],
+                    fontEditable: {
+                        get: () => config.font_family || defaultConfig.font_family,
+                        set: (value) => {
+                            config.font_family = value;
+                            window.elementSdk.setConfig({ font_family: value });
+                        }
+                    },
+                    fontSizeable: {
+                        get: () => config.font_size || defaultConfig.font_size,
+                        set: (value) => {
+                            config.font_size = value;
+                            window.elementSdk.setConfig({ font_size: value });
+                        }
+                    }
+                }),
+                mapToEditPanelValues: (config) => new Map([
+                    ["title_text", config.title_text || defaultConfig.title_text],
+                    ["button_text", config.button_text || defaultConfig.button_text],
+                    ["retake_text", config.retake_text || defaultConfig.retake_text]
+                ])
+            });
+
+            onConfigChange(window.elementSdk.config);
+        }
+
+        startCamera();
+    </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9b8e8079746ded53',t:'MTc2NzU2OTE5Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
